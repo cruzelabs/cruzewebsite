@@ -37,6 +37,8 @@ interface AnalysisResult {
 const ALLOWED_ORIGINS = new Set([
     "https://cruzemaps.com",
     "https://www.cruzemaps.com",
+    "https://cruzemaps.tech",
+    "https://www.cruzemaps.tech",
 ]);
 
 // Any localhost / 127.0.0.1 port is allowed for dev convenience. Vite picks

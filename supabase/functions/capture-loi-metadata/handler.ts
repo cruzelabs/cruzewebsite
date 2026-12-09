@@ -21,6 +21,8 @@
 export const ALLOWED_ORIGINS = new Set([
   "https://cruzemaps.com",
   "https://www.cruzemaps.com",
+  "https://cruzemaps.tech",
+  "https://www.cruzemaps.tech",
   "https://cruzemaps.github.io",
   "http://localhost:8080",
 ]);

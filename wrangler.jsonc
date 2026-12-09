@@ -22,5 +22,6 @@
   },
   "observability": {
     "enabled": true
-  }
+  },
+  "env": { "tech": {} }
 }

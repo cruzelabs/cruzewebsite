@@ -287,24 +287,8 @@ async function recipientFor(row: Row, deps: Deps): Promise<{ email: string | nul
   return email ? { email, account: true } : { email: null };
 }
 
-// The key the function reads rows with: a secret key (sb_secret_...) when one
-// is available, else the legacy service_role key. Supabase injects the secret
-// keys as SUPABASE_SECRET_KEYS, a JSON object keyed by name; SUPABASE_SECRET_KEY
-// wins when it is set.
-export function serviceKey(env: (name: string) => string | undefined): string | undefined {
-  const single = env("SUPABASE_SECRET_KEY");
-  if (single) return single;
-  const all = env("SUPABASE_SECRET_KEYS");
-  if (all) {
-    try {
-      const parsed = JSON.parse(all);
-      if (parsed && typeof parsed.default === "string" && parsed.default) return parsed.default;
-    } catch {
-      // Not JSON: fall through to the legacy key.
-    }
-  }
-  return env("SUPABASE_SERVICE_ROLE_KEY") || undefined;
-}
+// The key the function reads rows with: see _shared/service-key.ts for the order.
+export { serviceKey } from "../_shared/service-key.ts";
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {

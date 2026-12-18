@@ -19,7 +19,8 @@
 //   - SLACK_WEBHOOK_URL         (optional; a Slack incoming webhook, every event)
 //   Set the Slack secret, the Discord ones, or both. With none set the
 //   function posts nothing.
-//   - SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY are injected by Supabase.
+//   - SUPABASE_URL and the key are injected by Supabase (order in
+//     ../_shared/service-key.ts).
 //
 // Needs public.discord_notifications_sent from migration 020; apply it first.
 //
@@ -30,11 +31,13 @@
 
 import { serve } from "https://deno.land/std@0.192.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
+import { resolveServiceKey } from "../_shared/service-key.ts";
 import { COLUMNS, handle } from "./handler.ts";
 
 const url = Deno.env.get("SUPABASE_URL");
-const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-const db = url && serviceKey ? createClient(url, serviceKey, { auth: { persistSession: false } }) : null;
+const service = resolveServiceKey((name) => Deno.env.get(name));
+console.log(`notify-discord: service key from ${service?.source ?? "none"}`);
+const db = url && service ? createClient(url, service.key, { auth: { persistSession: false } }) : null;
 
 serve((req) =>
   handle(req, {

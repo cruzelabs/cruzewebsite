@@ -19,7 +19,7 @@
 //   - SITE_BASE_URL         (optional; default https://cruzemaps.com)
 //   - SUPABASE_URL and the key are injected by Supabase: a secret key from
 //     SUPABASE_SECRET_KEY or SUPABASE_SECRET_KEYS when present, else
-//     SUPABASE_SERVICE_ROLE_KEY (see serviceKey in handler.ts).
+//     SUPABASE_SERVICE_ROLE_KEY (order in ../_shared/service-key.ts).
 //
 // Needs public.pilot_email_notifications_sent from migration 024. Without it
 // the function sends nothing (it cannot record the email, so it fails closed).
@@ -31,11 +31,13 @@
 
 import { serve } from "https://deno.land/std@0.192.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
-import { COLUMNS, handle, serviceKey, TABLE } from "./handler.ts";
+import { resolveServiceKey } from "../_shared/service-key.ts";
+import { COLUMNS, handle, TABLE } from "./handler.ts";
 
 const url = Deno.env.get("SUPABASE_URL");
-const key = serviceKey((name) => Deno.env.get(name));
-const db = url && key ? createClient(url, key, { auth: { persistSession: false } }) : null;
+const service = resolveServiceKey((name) => Deno.env.get(name));
+console.log(`send-pilot-email: service key from ${service?.source ?? "none"}`);
+const db = url && service ? createClient(url, service.key, { auth: { persistSession: false } }) : null;
 
 serve((req) =>
   handle(req, {

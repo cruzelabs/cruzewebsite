@@ -14,8 +14,8 @@
 //   - INVITE_BASE_URL       (optional; default https://cruzemaps.com)
 //   - INVITE_FROM_ADDRESS   (optional; default Cruzemaps <invitations@cruzemaps.com>)
 //   - DEFAULT_INVITER_NAME  (optional; used when the inviter has no name or email)
-//   - SUPABASE_URL and the key are injected by Supabase (see serviceKey in
-//     handler.ts).
+//   - SUPABASE_URL and the key are injected by Supabase (order in
+//     ../_shared/service-key.ts).
 //
 // Needs public.invitation_emails_sent from migration 025. Without it the
 // function sends nothing (it cannot record the email, so it fails closed).
@@ -27,11 +27,13 @@
 
 import { serve } from "https://deno.land/std@0.192.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
-import { COLUMNS, handle, serviceKey, TABLE } from "./handler.ts";
+import { resolveServiceKey } from "../_shared/service-key.ts";
+import { COLUMNS, handle, TABLE } from "./handler.ts";
 
 const url = Deno.env.get("SUPABASE_URL");
-const key = serviceKey((name) => Deno.env.get(name));
-const db = url && key ? createClient(url, key, { auth: { persistSession: false } }) : null;
+const service = resolveServiceKey((name) => Deno.env.get(name));
+console.log(`send-invitation: service key from ${service?.source ?? "none"}`);
+const db = url && service ? createClient(url, service.key, { auth: { persistSession: false } }) : null;
 
 serve((req) =>
   handle(req, {

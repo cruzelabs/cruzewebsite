@@ -176,6 +176,9 @@ jobs:
         with:
           deno-version: v2.x
 
+      - name: shared service key
+        run: deno test --no-lock supabase/functions/_shared/
+
       - name: notify-discord
         run: deno test --no-lock supabase/functions/notify-discord/
 

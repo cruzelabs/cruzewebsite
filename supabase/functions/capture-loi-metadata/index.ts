@@ -9,8 +9,8 @@
 // handler.test.ts.
 //
 // Secrets: LOI_METADATA_SECRET (optional; server-side callers only).
-// SUPABASE_URL and the keys are injected by Supabase (publicKey and serviceKey
-// in handler.ts).
+// SUPABASE_URL and the keys are injected by Supabase (publicKey in handler.ts,
+// the service key order in ../_shared/service-key.ts).
 //
 // Deploy from the repo root (the gateway's JWT check does not cover the
 // project's ES256 user tokens, so the function checks every call itself):
@@ -21,17 +21,20 @@
 import { serve } from "https://deno.land/std@0.192.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 import { timingSafeEqual } from "https://deno.land/std@0.192.0/crypto/timing_safe_equal.ts";
-import { handle, publicKey, serviceKey } from "./handler.ts";
+import { resolveServiceKey } from "../_shared/service-key.ts";
+import { handle, publicKey } from "./handler.ts";
 
 const url = Deno.env.get("SUPABASE_URL");
 const env = (name: string) => Deno.env.get(name);
+const service = resolveServiceKey(env);
+console.log(`capture-loi-metadata: service key from ${service?.source ?? "none"}`);
 
 serve((req) =>
   handle(req, {
     env,
 
     async rpc(token, args) {
-      const key = token ? publicKey(env) : serviceKey(env);
+      const key = token ? publicKey(env) : service?.key;
       if (!url || !key) return { error: { message: "Supabase credentials missing" } };
       const db = createClient(url, key, {
         auth: { persistSession: false },

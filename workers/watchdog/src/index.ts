@@ -92,7 +92,7 @@ const QUERY = `query($account: String!, $start: Time!, $end: Time!) {
   }
 }`;
 
-// api.cruzemaps.com is served through a Cloudflare Tunnel from the laptop.
+// api.cruzemaps.com is served through a Cloudflare Tunnel from the Mac mini.
 const PROBE_TIMEOUT_MS = 10_000;
 // A failed page check is retried once after this pause before it counts.
 const PAGE_RETRY_MS = 5_000;

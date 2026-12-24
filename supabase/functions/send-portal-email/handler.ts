@@ -12,6 +12,8 @@
 //   that is not 1 to 256 printable ASCII characters is a 400, checked after the secret and before the body is
 //   read, so nothing was sent. Resend answers 409 when a key comes back with a different message or while the
 //   first request is still running; like any provider refusal that is a 502 here, with status 409.
+// - Every answer to a send carries `account`, a hash naming the Resend account (accountHash). The portal sends a
+//   cut-off email again only while the answers name the same account (cruzelabs/REA trucklogics README).
 
 export const DEFAULT_FROM = "Cruze <no-reply@cruzemaps.com>";
 export const MAX_RECIPIENTS = 20;
@@ -133,6 +135,18 @@ export function resendSender(fetchImpl: typeof fetch): Deps["sendEmail"] {
   };
 }
 
+/**
+ * 16 hex characters hashed from the id part of a Resend key (re_<id>_<secret>), never from the secret part.
+ * Undefined for any other shape, which the portal reads as no account. A new key in the same account gives a new
+ * hash, so the portal then holds a cut-off email back instead of risking a second send.
+ */
+export async function accountHash(apiKey: string): Promise<string | undefined> {
+  const keyId = /^(re_[A-Za-z0-9]{8,})_[A-Za-z0-9]/.exec(apiKey.trim())?.[1];
+  if (!keyId) return undefined;
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(keyId));
+  return Array.from(new Uint8Array(digest, 0, 8), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
 export async function handle(req: Request, deps: Deps): Promise<Response> {
   if (req.method !== "POST") return json({ error: "method not allowed" }, 405);
   const expected = deps.env("PORTAL_EMAIL_SECRET") ?? "";
@@ -169,11 +183,13 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
   if (msg.attachments.length) {
     email.attachments = msg.attachments.map((a) => ({ filename: a.filename, content: a.contentBase64, ...(a.mime ? { content_type: a.mime } : {}) }));
   }
+  // Left out of the JSON when undefined.
+  const account = await accountHash(apiKey);
   const r = await deps.sendEmail(apiKey, email, idempotencyKey ?? undefined);
   if (!r.ok || !r.id) {
     // Status only: the provider's body can echo addresses or the message, so it is never logged or returned.
     console.error("send-portal-email: provider refused or gave no id", r.status);
-    return json({ error: "send failed", status: r.status }, 502);
+    return json({ error: "send failed", status: r.status, account }, 502);
   }
-  return json({ id: r.id });
+  return json({ id: r.id, account });
 }

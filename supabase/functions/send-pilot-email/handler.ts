@@ -121,8 +121,8 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
   if (!payload || typeof payload !== "object") return json({ error: "Invalid payload" }, 400);
 
   const event = payload.type;
-  if (event !== "INSERT" && event !== "UPDATE") return json({ skipped: "not an insert or update" });
-  if (payload.table !== TABLE) return json({ skipped: "unknown table" });
+  if (event !== "INSERT" && event !== "UPDATE") return skip("not an insert or update");
+  if (payload.table !== TABLE) return skip("unknown table");
 
   const id = payload.record?.id;
   if (typeof id !== "string" || !UUID_RE.test(id)) {
@@ -130,27 +130,27 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
   }
 
   const apiKey = deps.env("RESEND_API_KEY");
-  if (!apiKey) return json({ skipped: "RESEND_API_KEY not configured" });
+  if (!apiKey) return skip("RESEND_API_KEY not configured", id);
 
   const { row, error } = await deps.loadRow(id);
   if (error) {
     console.error(`send-pilot-email: could not read ${TABLE} ${id}: ${error}`);
     return json({ error: "could not read the row" }, 500);
   }
-  if (!row) return json({ skipped: "row not found" });
+  if (!row) return skip("row not found", id);
 
   const now = deps.now();
   let status: string;
   if (event === "INSERT") {
     if (!within(row.created_at, now, FRESH_MS, CREATED_FUTURE_SKEW_MS)) {
-      return json({ skipped: "row is not new" });
+      return skip("row is not new", id);
     }
     status = "pending";
   } else {
     if (!within(row.reviewed_at, now, FRESH_MS, REVIEWED_FUTURE_SKEW_MS)) {
-      return json({ skipped: "no recent status change" });
+      return skip("no recent status change", id);
     }
-    if (typeof row.status !== "string" || !row.status) return json({ skipped: "row has no status" });
+    if (typeof row.status !== "string" || !row.status) return skip("row has no status", id);
     status = row.status;
   }
 
@@ -159,7 +159,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     console.error(`send-pilot-email: could not look up the email for ${TABLE} ${id}: ${recipient.error}`);
     return json({ error: "could not look up the recipient" }, 500);
   }
-  if (!recipient.email) return json({ skipped: "no recipient email" });
+  if (!recipient.email) return skip("no recipient email", id);
 
   // Only for an email whose copy can say the reader applied. With no
   // contact_email the recipient already is the account's email. Read before
@@ -170,7 +170,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     (recipient.account === true || await isAccountEmail(row, recipient.email, deps));
 
   const claim = await deps.claim(ledgerKey(row.id, status));
-  if (claim === "duplicate") return json({ skipped: "already emailed" });
+  if (claim === "duplicate") return skip("already emailed", id);
   if (claim === "error") return json({ error: "could not record the email" }, 500);
 
   // Only for an email whose copy can name the LOI, and read as late as
@@ -304,6 +304,13 @@ export function serviceKey(env: (name: string) => string | undefined): string | 
     }
   }
   return env("SUPABASE_SERVICE_ROLE_KEY") || undefined;
+}
+
+// A skip still answers 200, so this line is its only trace. `id` is passed only
+// once it has passed UUID_RE: never log other payload or row values here.
+function skip(reason: string, id?: string): Response {
+  console.log(`send-pilot-email: skipped: ${reason}${id ? ` (${TABLE} ${id})` : ""}`);
+  return json({ skipped: reason });
 }
 
 function json(body: unknown, status = 200): Response {

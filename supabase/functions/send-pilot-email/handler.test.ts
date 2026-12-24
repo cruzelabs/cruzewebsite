@@ -744,3 +744,32 @@ Deno.test("the LOI download link, when given, is in the plain text as well", () 
   assert(mail.text.includes("Download your signed LOI: https://cruzemaps.com/loi/abc"));
   assert(!renderPilotSubmittedEmail(vars).text.includes("Download your signed LOI"));
 });
+
+Deno.test("each skip logs one line with the reason and the id, and no personal data", async () => {
+  const lines: string[] = [];
+  const log = console.log;
+  console.log = (...args: unknown[]) => lines.push(args.join(" "));
+  try {
+    const other = { ...insertPayload(), table: "profiles" };
+    const sentBefore = fake({ rows: [pilotRow()] });
+    sentBefore.ledger.add(ledgerKey(ID, "pending"));
+    const cases: [Fake, unknown, string, boolean][] = [
+      [fake(), { ...insertPayload(), type: "DELETE" }, "not an insert or update", false],
+      [fake(), other, "unknown table", false],
+      [fake({ env: {} }), insertPayload(), "RESEND_API_KEY not configured", true],
+      [fake(), insertPayload(), "row not found", true],
+      [fake({ rows: [pilotRow({ created_at: minutesAgo(60) })] }), insertPayload(), "row is not new", true],
+      [fake({ rows: [pilotRow()] }), updatePayload(), "no recent status change", true],
+      [fake({ rows: [pilotRow({ status: "", reviewed_at: minutesAgo(1) })] }), updatePayload(), "row has no status", true],
+      [fake({ rows: [pilotRow({ contact_email: "" })] }), insertPayload(), "no recipient email", true],
+      [sentBefore, insertPayload(), "already emailed", true],
+    ];
+    for (const [d, payload, reason, hasId] of cases) {
+      lines.length = 0;
+      assertEquals((await call(d, payload)).body, { skipped: reason });
+      assertEquals(lines, [`send-pilot-email: skipped: ${reason}${hasId ? ` (pilot_applications ${ID})` : ""}`]);
+    }
+  } finally {
+    console.log = log;
+  }
+});

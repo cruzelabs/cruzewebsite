@@ -55,6 +55,7 @@ jobs:
         run: |
           node --test scripts/check-prod-bundle.test.mjs
           node --test scripts/check-build-env.test.mjs
+          node --test scripts/check-legacy-keys.test.mjs
           npm run build
 
   db:

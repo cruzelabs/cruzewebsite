@@ -55,7 +55,7 @@ export type Alert = "down" | "still" | "recovered" | null;
 export function classify(status: number, body: string): ProbeResult {
   if (status === 200) return { status, cfCode: null, error: null };
   // Cloudflare error pages carry "error code: NNNN" in the body. 1033 on a 530
-  // is "Argo Tunnel error": the tunnel from the laptop has no live connection.
+  // is "Argo Tunnel error": the tunnel from the Mac mini has no live connection.
   const m = /error code:\s*(\d{3,4})/i.exec(body);
   return { status, cfCode: m ? Number(m[1]) : null, error: null };
 }
@@ -118,7 +118,7 @@ export function step(
 export function describe(r: ProbeResult): string {
   if (r.status === 0) return `unreachable (${r.error ?? "request failed"})`;
   if (r.status === 530 && r.cfCode === 1033) {
-    return "HTTP 530, tunnel down (1033): the laptop cannot reach Cloudflare; containers are probably fine";
+    return "HTTP 530, tunnel down (1033): the Mac mini cannot reach Cloudflare; containers are probably fine";
   }
   if (r.cfCode !== null) return `HTTP ${r.status}, Cloudflare error ${r.cfCode}`;
   return `HTTP ${r.status}`;

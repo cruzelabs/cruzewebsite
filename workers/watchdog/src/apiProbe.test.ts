@@ -116,7 +116,7 @@ describe("message", () => {
     const { states } = run(null, [tunnelDown, tunnelDown]);
     const m = message("down", TARGET, states[0], states[1], T0 + TICK);
     expect(m).toContain("**API down** `/health`");
-    expect(m).toContain("tunnel down (1033): the laptop cannot reach Cloudflare; containers are probably fine");
+    expect(m).toContain("tunnel down (1033): the Mac mini cannot reach Cloudflare; containers are probably fine");
     expect(m).toContain("2 probes in a row");
     expect(m).toContain(`<${TARGET}>`);
     expect(m).not.toMatch(/@(everyone|here)/);

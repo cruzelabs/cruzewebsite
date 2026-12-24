@@ -1,5 +1,5 @@
 import { assertEquals, assertThrows } from "https://deno.land/std@0.192.0/testing/asserts.ts";
-import { base64Bytes, DEFAULT_FROM, type Deps, handle, MAX_IDEMPOTENCY_KEY, parseMessage, resendSender, validIdempotencyKey } from "./handler.ts";
+import { accountHash, base64Bytes, DEFAULT_FROM, type Deps, handle, MAX_IDEMPOTENCY_KEY, parseMessage, resendSender, validIdempotencyKey } from "./handler.ts";
 
 const SECRET = "s".repeat(48);
 const ENV: Record<string, string> = { PORTAL_EMAIL_SECRET: SECRET, RESEND_API_KEY: "re_test" };
@@ -254,4 +254,18 @@ Deno.test("a 2xx from Resend without a JSON id is a failure", async () => {
     assertEquals(r.status, 502);
     assertEquals(await r.json(), { error: "send failed", status: 200 });
   }
+});
+
+Deno.test("answers name the Resend account by a hash of the key id, on a send and on a refusal", async () => {
+  const env = { ...ENV, RESEND_API_KEY: "re_AbCd1234_firstSecret" };
+  const account = await accountHash(env.RESEND_API_KEY);
+  assertEquals(/^[0-9a-f]{16}$/.test(account!), true);
+  // The secret part plays no part; another key id is another account.
+  assertEquals(await accountHash("re_AbCd1234_otherSecret"), account);
+  assertEquals((await accountHash("re_Zyxw9876_firstSecret")) === account, false);
+  assertEquals(await (await handle(req(ok), deps(env).d)).json(), { id: "msg_1", account });
+  const refused: Deps = { ...deps(env).d, sendEmail: async () => ({ ok: false, status: 409 }) };
+  assertEquals(await (await handle(req(ok), refused)).json(), { error: "send failed", status: 409, account });
+  // A key with no id part names no account (the other tests use one).
+  assertEquals(await accountHash("re_test"), undefined);
 });
